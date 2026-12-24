@@ -5,12 +5,10 @@ import { authApi } from '../lib/authApi';
 
 interface SignupPageProps {
   onNavigate: (path: string) => void;
-  onSignupSuccess?: (user: { name: string; email: string }) => void;
 }
 
 export const SignupPage: React.FC<SignupPageProps> = ({
   onNavigate,
-  onSignupSuccess,
 }) => {
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
@@ -28,13 +26,8 @@ export const SignupPage: React.FC<SignupPageProps> = ({
     setError('');
     setIsLoading(true);
     try {
-      const res = await authApi.register({ firstName, lastName, email, password });
-      const displayName =
-        res.user
-          ? [res.user.firstName, res.user.lastName].filter(Boolean).join(' ') || res.user.email
-          : email.split('@')[0];
-      onSignupSuccess?.({ name: displayName, email: res.user?.email ?? email });
-      onNavigate('/');
+      await authApi.register({ firstName, lastName, email, password });
+      onNavigate('/dashboard');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Sign up failed. Please try again.');
     } finally {
@@ -247,6 +240,7 @@ export const SignupPage: React.FC<SignupPageProps> = ({
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Create a strong password"
+                  minLength={8}
                   required
                   className="w-full h-[48px] bg-white/[0.05] border border-white/10 rounded-[10px] pl-4 pr-11 text-[14px] text-[#F5F4F0] placeholder-[#F5F4F0]/25 focus:outline-none focus:border-[#7C6FFF] focus:ring-1 focus:ring-[#7C6FFF] transition-all font-mono"
                 />

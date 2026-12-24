@@ -1,47 +1,31 @@
-const mongoose = require('mongoose');
-const bcrypt = require('bcryptjs');
+const { pool } = require('../config/db');
 
-const userSchema = new mongoose.Schema(
-  {
-    firstName: {
-      type: String,
-      trim: true,
-      default: '',
-    },
-    lastName: {
-      type: String,
-      trim: true,
-      default: '',
-    },
-    email: {
-      type: String,
-      required: [true, 'Email is required'],
-      unique: true,
-      lowercase: true,
-      trim: true,
-      match: [/^\S+@\S+\.\S+$/, 'Please enter a valid email'],
-    },
-    password: {
-      type: String,
-      required: [true, 'Password is required'],
-      minlength: [8, 'Password must be at least 8 characters'],
-      select: false, // never return password by default
-    },
-  },
-  { timestamps: true }
-);
+async function insert(connection, user, passwordHash) {
+  await connection.execute(
+    `INSERT INTO users (id, first_name, last_name, email, password_hash, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, COALESCE(?, UTC_TIMESTAMP(3)), COALESCE(?, UTC_TIMESTAMP(3)))`,
+    [user.id, user.firstName, user.lastName, user.email, passwordHash,
+      user.createdAt ?? null, user.updatedAt ?? null]
+  );
+}
 
-// Hash password before saving
-userSchema.pre('save', async function (next) {
-  if (!this.isModified('password')) return next();
-  const salt = await bcrypt.genSalt(12);
-  this.password = await bcrypt.hash(this.password, salt);
-  next();
-});
+async function findByEmail(email) {
+  const [rows] = await pool.execute(
+    `SELECT id, first_name AS firstName, last_name AS lastName, email, password_hash AS passwordHash
+     FROM users WHERE email = ?`,
+    [email]
+  );
+  return rows[0];
+}
 
-// Instance method: compare plain password to hash
-userSchema.methods.comparePassword = async function (plain) {
-  return bcrypt.compare(plain, this.password);
-};
+async function findBySession(userId, sessionId) {
+  const [rows] = await pool.execute(
+    `SELECT u.id, u.first_name AS firstName, u.last_name AS lastName, u.email
+     FROM users u JOIN sessions s ON s.user_id = u.id
+     WHERE u.id = ? AND s.id = ? AND s.expires_at > UTC_TIMESTAMP()`,
+    [userId, sessionId]
+  );
+  return rows[0];
+}
 
-module.exports = mongoose.model('User', userSchema);
+module.exports = { insert, findByEmail, findBySession };

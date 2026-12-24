@@ -5,12 +5,10 @@ import { authApi } from '../lib/authApi';
 
 interface LoginPageProps {
   onNavigate: (path: string) => void;
-  onLoginSuccess?: (user: { email: string }) => void;
 }
 
 export const LoginPage: React.FC<LoginPageProps> = ({
   onNavigate,
-  onLoginSuccess,
 }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -25,9 +23,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({
     setError('');
     setIsLoading(true);
     try {
-      const res = await authApi.login({ email, password });
-      onLoginSuccess?.({ email: res.user?.email ?? email });
-      onNavigate('/');
+      await authApi.login({ email, password });
+      onNavigate('/dashboard');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Login failed. Please try again.');
     } finally {
