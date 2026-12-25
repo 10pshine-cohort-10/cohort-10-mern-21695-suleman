@@ -4,14 +4,16 @@ const cors = require('cors');
 const cookieParser = require('cookie-parser');
 const { pool } = require('./config/db');
 const authRoutes = require('./routes/auth');
+const noteRoutes = require('./routes/notes');
 
 const app = express();
 const clientOrigin = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
 
 app.use(cors({ origin: clientOrigin, credentials: true }));
-app.use(express.json());
+app.use(express.json({ limit: '512kb' }));
 app.use(cookieParser());
 app.use('/api/auth', authRoutes);
+app.use('/api/notes', noteRoutes);
 
 app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok', timestamp: new Date().toISOString() });

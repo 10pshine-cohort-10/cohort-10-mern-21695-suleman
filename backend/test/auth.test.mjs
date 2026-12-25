@@ -12,8 +12,9 @@ process.env.JWT_EXPIRES_IN = '1h';
 const { default: app } = await import('../src/index.js');
 const { pool } = await import('../src/config/db.js');
 
-describe('MySQL authentication', () => {
+describe('MySQL authentication and private notes', () => {
   const email = randomUUID() + '@example.test';
+  const secondEmail = randomUUID() + '@example.test';
   const credentials = { email, password: randomUUID() };
   let server;
   let base;
@@ -25,7 +26,7 @@ describe('MySQL authentication', () => {
   });
 
   afterEach(async () => {
-    await pool.execute('DELETE FROM users WHERE email = ?', [email]);
+    await pool.execute('DELETE FROM users WHERE email IN (?, ?)', [email, secondEmail]);
   });
 
   after(async () => {
@@ -45,8 +46,8 @@ describe('MySQL authentication', () => {
     return fetch(base + '/me', { headers });
   }
 
-  async function register() {
-    const response = await post('/register', credentials);
+  async function register(address = email) {
+    const response = await post('/register', { ...credentials, email: address });
     expect(response.status).to.equal(201);
     const { user } = await response.json();
     return { user, cookie: response.headers.get('set-cookie').split(';')[0] };
@@ -103,5 +104,52 @@ describe('MySQL authentication', () => {
     const { user, cookie } = await register();
     await pool.execute('UPDATE sessions SET expires_at = UTC_TIMESTAMP() WHERE user_id = ?', [user.id]);
     expect((await me({ Cookie: cookie })).status).to.equal(401);
+  });
+
+  function notes(cookie, method = 'GET', path = '', body) {
+    return fetch(new URL('/api/notes' + path, base), {
+      method,
+      headers: { Cookie: cookie, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  }
+
+  it('creates, lists, edits, reads and deletes a note', async () => {
+    const { cookie } = await register();
+    const created = await notes(cookie, 'POST', '', { title: ' Test ', content: '📚' });
+    expect(created.status).to.equal(201);
+    const { note } = await created.json();
+    expect(note.title).to.equal('Test');
+    expect((await (await notes(cookie)).json()).notes).to.deep.equal([note]);
+    const path = '/' + note.id;
+    const updated = await notes(cookie, 'PUT', path, { title: 'Edit', content: 'New' });
+    expect(updated.status).to.equal(200);
+    const read = await notes(cookie, 'GET', path);
+    expect((await read.json()).note).to.include({ title: 'Edit', content: 'New' });
+    expect((await notes(cookie, 'DELETE', path)).status).to.equal(204);
+    expect((await notes(cookie, 'GET', path)).status).to.equal(404);
+  });
+
+  it('isolates notes even when a request supplies another owner', async () => {
+    const owner = await register();
+    const other = await register(secondEmail);
+    const create = await notes(owner.cookie, 'POST', '', { title: 'Private', userId: other.user.id });
+    const { note } = await create.json();
+    expect((await (await notes(other.cookie)).json()).notes).to.deep.equal([]);
+    for (const method of ['GET', 'PUT', 'DELETE']) {
+      const body = method === 'PUT' ? { title: 'Modified' } : undefined;
+      expect((await notes(other.cookie, method, '/' + note.id, body)).status).to.equal(404);
+    }
+    expect((await (await notes(owner.cookie)).json()).notes).to.deep.equal([note]);
+  });
+
+  it('requires authentication and validates IDs, note types and lengths', async () => {
+    expect((await notes('')).status).to.equal(401);
+    const { cookie } = await register();
+    for (const body of [{}, { title: ' ' }, { title: 2 }, { content: 'x'.repeat(50001) }]) {
+      expect((await notes(cookie, 'POST', '', body)).status).to.equal(400);
+    }
+    expect((await notes(cookie, 'GET', '/0')).status).to.equal(400);
+    expect((await notes(cookie, 'GET', '/18446744073709551616')).status).to.equal(400);
   });
 });
