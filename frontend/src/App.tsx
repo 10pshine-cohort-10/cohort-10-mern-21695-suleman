@@ -74,7 +74,7 @@ export function App() {
   const openAuth = (mode: 'login' | 'signup') => navigate('/' + mode);
 
   if (path === '/dashboard') {
-    if (user) return <DashboardPage user={user} onLogout={onLogout} />;
+    if (user) return <DashboardPage key={user.id} user={user} onLogout={onLogout} />;
     return (
       <main className="grid min-h-screen place-items-center text-center">
         {sessionError ? (
