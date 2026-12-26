@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { noteText } from '../lib/noteContent';
 import { FileText, Files, LayoutGrid, List, LogOut, NotebookPen, Plus, Trash2, UserRound } from 'lucide-react';
 import { authApi, AuthError, type AuthUser } from '../lib/authApi';
 import { notesApi, type Note } from '../lib/notesApi';
@@ -16,6 +17,23 @@ export function DashboardPage({ user, onLogout }: DashboardPageProps) {
   const [status, setStatus] = useState<'loading' | 'error' | 'ready'>('loading');
   const [profile, setProfile] = useState(false);
   const [compact, setCompact] = useState(false);
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState('all');
+  const [weekStart, setWeekStart] = useState(0);
+  const previews = useMemo(() => notes.map(note => ({
+    note, preview: noteText(note.content),
+  })), [notes]);
+  const search = query.trim().toLowerCase();
+  const visible = previews.filter(({ note, preview }) => {
+    if (filter === 'untitled' && note.title) return false;
+    if (filter === 'week' && Date.parse(note.updatedAt) < weekStart) return false;
+    return note.title.toLowerCase().includes(search) || preview.toLowerCase().includes(search);
+  });
+
+  function resetFilters() {
+    setQuery('');
+    setFilter('all');
+  }
   const [action, setAction] = useState<NoteAction | null>(null);
   const [loggingOut, setLoggingOut] = useState(false);
   const [error, setError] = useState('');
@@ -109,20 +127,31 @@ export function DashboardPage({ user, onLogout }: DashboardPageProps) {
             )}
             {notes.length > 0 && (
               <>
-                <div className="mt-8 mb-4 flex items-center justify-between text-sm text-white/60">
-                  <p>Recently updated</p>
+                <div className="mt-8 mb-4 flex flex-wrap items-center gap-3 text-sm text-white/75">
+                  <input type="search" aria-label="Search notes" placeholder="Search titles and content"
+                    className="min-w-0 basis-full rounded-lg border border-white/15 bg-[#171720] px-3 py-2.5 sm:flex-1"
+                    value={query} onChange={e => setQuery(e.target.value)} />
+                  <select aria-label="Filter notes" className="mr-auto rounded-lg border border-white/15 bg-[#171720] px-3 py-2.5"
+                    value={filter} onChange={e => {
+                      setWeekStart(Date.now() - 7 * 86400000);
+                      setFilter(e.target.value);
+                    }}>
+                    <option value="all">All notes</option>
+                    <option value="week">Last 7 days</option>
+                    <option value="untitled">Untitled</option>
+                  </select>
                   <div className="flex gap-1 rounded-lg border border-white/10 p-1">
                     <button className="rounded p-1.5 aria-pressed:bg-white/10 aria-pressed:text-white" aria-label="Grid view" aria-pressed={!compact} onClick={() => setCompact(false)}><LayoutGrid size={16} /></button>
                     <button className="rounded p-1.5 aria-pressed:bg-white/10 aria-pressed:text-white" aria-label="List view" aria-pressed={compact} onClick={() => setCompact(true)}><List size={16} /></button>
                   </div>
                 </div>
                 <ul className={compact ? 'grid gap-2' : 'grid gap-4 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-3'}>
-                  {notes.map(note => (
+                  {visible.map(({ note, preview }) => (
                     <li key={note.id} className="relative min-w-0 rounded-2xl border border-white/10 bg-[#171720] transition-colors hover:border-[#887af4]/60">
                       <button className="flex w-full flex-col gap-3 rounded-2xl p-5 text-left"
                         onClick={() => setAction({ kind: 'edit', note })}>
                         <span className="w-full truncate pr-9 text-lg font-semibold">{note.title || 'Untitled'}</span>
-                        <span className={`w-full text-sm leading-6 break-words whitespace-pre-wrap text-white/65 ${compact ? 'line-clamp-1' : 'line-clamp-3 h-18'}`}>{note.content}</span>
+                        <span className={`w-full text-sm leading-6 break-words whitespace-pre-wrap text-white/65 ${compact ? 'line-clamp-1' : 'line-clamp-3 h-18'}`}>{preview}</span>
                         <time dateTime={note.updatedAt} className="mt-2 text-xs text-white/50">{dateFormat.format(new Date(note.updatedAt))}</time>
                       </button>
                       <button aria-label={'Delete ' + (note.title || 'Untitled')} onClick={() => setAction({ kind: 'delete', note })}
@@ -130,6 +159,11 @@ export function DashboardPage({ user, onLogout }: DashboardPageProps) {
                     </li>
                   ))}
                 </ul>
+                {!visible.length && (
+                  <p role="status" className="py-12 text-center">No matching notes.
+                    <button className="ml-2 text-[#b7acff] underline" onClick={resetFilters}>Clear filters</button>
+                  </p>
+                )}
               </>
             )}
           </>
@@ -138,6 +172,7 @@ export function DashboardPage({ user, onLogout }: DashboardPageProps) {
       {action && (
         <NoteDialog action={action} onClose={() => setAction(null)} onExpired={onLogout}
           onSaved={saved => {
+            resetFilters();
             setNotes(current => [saved, ...current.filter(note => note.id !== saved.id)]);
             setAction(null);
           }}

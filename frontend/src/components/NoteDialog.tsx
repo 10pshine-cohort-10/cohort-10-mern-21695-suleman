@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { notesApi, type Note } from '../lib/notesApi';
 import { AuthError } from '../lib/authApi';
+
+const RichEditor = lazy(() => import('./RichEditor'));
 
 export type NoteAction = { kind: 'edit'; note?: Note } | { kind: 'delete'; note: Note };
 
@@ -64,15 +66,16 @@ export function NoteDialog({ action, onClose, onSaved, onDeleted, onExpired }: P
           <div className="rounded-xl border border-white/10 bg-black/20 px-4 focus-within:border-[#9B8FFF]">
             <input aria-label="Title" maxLength={255} value={title} placeholder="Title" disabled={busy}
               onChange={e => setTitle(e.target.value)} className="w-full py-4 text-xl font-semibold outline-none" />
-            <textarea aria-label="Note content" maxLength={50000} value={content} disabled={busy}
-              onChange={e => setContent(e.target.value)} placeholder="Start writing…"
-              className="h-[min(35vh,320px)] w-full resize-none text-white/85 outline-none" />
+            <Suspense fallback={<p role="status">Loading editor…</p>}>
+              <RichEditor initial={action.note?.content ?? ''} disabled={busy} onChange={setContent} />
+            </Suspense>
           </div>
         )}
+        {!deleting && content.length > 50000 && <p role="alert">Shorten the note to fit 50,000 characters including formatting.</p>}
         {error && <p role="alert" className="text-red-300">{error}</p>}
         <div className="flex justify-end gap-3 text-sm font-medium">
           <button type="button" disabled={busy} onClick={onClose} className="rounded-lg px-4 py-2 hover:bg-white/5">Cancel</button>
-          <button disabled={busy || (!deleting && !title.trim() && !content.trim())}
+          <button disabled={busy || (!deleting && (content.length > 50000 || (!title.trim() && !content.trim())))}
             className={`rounded-lg px-5 py-2 disabled:opacity-50 ${deleting ? 'bg-red-600' : 'bg-[#6857e7]'}`}>
             {busy ? 'Working…' : deleting ? 'Delete' : 'Save'}
           </button>
