@@ -51,6 +51,7 @@ async function clearSession(req, res) {
     await pool.execute('DELETE FROM sessions WHERE id = ? AND user_id = ?', [session.jti, session.id]);
   }
   res.clearCookie('token', cookieOptions);
+  return session?.id;
 }
 
 module.exports = { readSession, createSession, sendTokenResponse, clearSession };

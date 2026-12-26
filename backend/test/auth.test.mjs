@@ -58,6 +58,35 @@ describe('MySQL authentication and private notes', () => {
     expect((await me({ Cookie: 'token=invalid' })).status).to.equal(401);
   });
 
+  it('assigns independent request IDs and returns safe parser errors', async () => {
+    const invalid = await fetch(base + '/login?private=test', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Request-Id': 'untrusted' },
+      body: '{"password":"private-value"',
+    });
+    expect(invalid.status).to.equal(400);
+    expect(await invalid.json()).to.deep.equal({ success: false, message: 'Invalid request body.' });
+    const requestId = invalid.headers.get('x-request-id');
+    expect(requestId).to.be.a('string').and.not.equal('untrusted');
+    const large = await post('/register', { value: 'x'.repeat(525000) });
+    expect(large.status).to.equal(413);
+    expect(large.headers.get('x-request-id')).not.to.equal(requestId);
+  });
+
+  it('keeps unexpected database errors out of the response', async () => {
+    const execute = pool.execute;
+    try {
+      pool.execute = async () => { throw new Error('private database details'); };
+      const failed = await post('/login', credentials);
+      expect(failed.status).to.equal(500);
+      expect(await failed.json()).to.deep.equal({
+        success: false, message: 'Request failed. Please try again.',
+      });
+    } finally {
+      pool.execute = execute;
+    }
+  });
+
   it('rejects malformed fields and short passwords', async () => {
     expect((await post('/register', { ...credentials, email: {} })).status).to.equal(400);
     expect((await post('/register', { email, password: 'short' })).status).to.equal(400);

@@ -1,11 +1,12 @@
 const User = require('../models/User');
+const { ApiError } = require('./errors');
 const { readSession } = require('../utils/token');
 
 async function protect(req, res, next) {
   const session = readSession(req);
   const user = session && await User.findBySession(session.id, session.jti);
   if (!user) {
-    return res.status(401).json({ success: false, message: 'Please log in to continue.' });
+    throw new ApiError(401, 'Please log in to continue.');
   }
 
   req.user = user;

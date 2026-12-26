@@ -1,4 +1,5 @@
 const { randomUUID } = require('node:crypto');
+const { ApiError } = require('../middleware/errors');
 const bcrypt = require('bcryptjs');
 const { transaction } = require('../config/db');
 const User = require('../models/User');
@@ -7,12 +8,12 @@ const { createSession, sendTokenResponse, clearSession } = require('../utils/tok
 function validateCredentials(req, res, next) {
   const { email, password } = req.body ?? {};
   if (typeof email !== 'string' || typeof password !== 'string' || !password) {
-    return res.status(400).json({ success: false, message: 'Email and password are required.' });
+    throw new ApiError(400, 'Email and password are required.');
   }
 
   req.body.email = email.trim().toLowerCase();
   if (req.body.email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(req.body.email)) {
-    return res.status(400).json({ success: false, message: 'Please enter a valid email.' });
+    throw new ApiError(400, 'Please enter a valid email.');
   }
   next();
 }
@@ -20,13 +21,10 @@ function validateCredentials(req, res, next) {
 async function register(req, res) {
   const { firstName = '', lastName = '', email, password } = req.body;
   if ([firstName, lastName].some(name => typeof name !== 'string' || name.trim().length > 100)) {
-    return res.status(400).json({ success: false, message: 'Enter names of up to 100 characters each.' });
+    throw new ApiError(400, 'Enter names of up to 100 characters each.');
   }
   if (password.length < 8 || bcrypt.truncates(password)) {
-    return res.status(400).json({
-      success: false,
-      message: 'Use at least 8 characters and at most 72 bytes for your password.',
-    });
+    throw new ApiError(400, 'Use at least 8 characters and at most 72 bytes for your password.');
   }
 
   const user = { id: randomUUID(), firstName: firstName.trim(), lastName: lastName.trim(), email };
@@ -36,10 +34,12 @@ async function register(req, res) {
       await User.insert(connection, user, passwordHash);
       return createSession(user.id, connection);
     });
+    req.userId = user.id;
+    req.log.info({ event: 'auth.registered', userId: user.id }, 'Account created');
     sendTokenResponse(res, 201, user, session);
   } catch (error) {
     if (error.code !== 'ER_DUP_ENTRY') throw error;
-    res.status(409).json({ success: false, message: 'An account with that email already exists.' });
+    throw new ApiError(409, 'An account with that email already exists.');
   }
 }
 
@@ -47,15 +47,19 @@ async function login(req, res) {
   const { email, password } = req.body;
   const account = await User.findByEmail(email);
   if (!account || bcrypt.truncates(password) || !(await bcrypt.compare(password, account.passwordHash))) {
-    return res.status(401).json({ success: false, message: 'Invalid email or password.' });
+    req.log.warn({ event: 'auth.login_failed' }, 'Login rejected');
+    throw new ApiError(401, 'Invalid email or password.');
   }
   const { id, firstName, lastName } = account;
   const session = await createSession(id);
+  req.userId = id;
+  req.log.info({ event: 'auth.login', userId: id }, 'Signed in');
   sendTokenResponse(res, 200, { id, firstName, lastName, email }, session);
 }
 
 async function logout(req, res) {
-  await clearSession(req, res);
+  req.userId = await clearSession(req, res);
+  req.log.info({ event: 'auth.logout', userId: req.userId }, 'Signed out');
   res.json({ success: true, message: 'Logged out successfully.' });
 }
 
