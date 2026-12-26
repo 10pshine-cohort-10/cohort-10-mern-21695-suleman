@@ -10,6 +10,7 @@ const authRoutes = require('./routes/auth');
 const noteRoutes = require('./routes/notes');
 
 const app = express();
+app.disable('x-powered-by');
 const clientOrigin = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
 
 app.use(requestLog);

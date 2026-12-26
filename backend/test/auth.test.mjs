@@ -65,6 +65,7 @@ describe('MySQL authentication and private notes', () => {
       body: '{"password":"private-value"',
     });
     expect(invalid.status).to.equal(400);
+    expect(invalid.headers.has('x-powered-by')).to.equal(false);
     expect(await invalid.json()).to.deep.equal({ success: false, message: 'Invalid request body.' });
     const requestId = invalid.headers.get('x-request-id');
     expect(requestId).to.be.a('string').and.not.equal('untrusted');
@@ -88,6 +89,9 @@ describe('MySQL authentication and private notes', () => {
   });
 
   it('rejects malformed fields and short passwords', async () => {
+    for (const invalid of ['@example.test', 'x@@example.test', 'a b@test.dev', 'a@test', 'a@test..dev']) {
+      expect((await post('/register', { ...credentials, email: invalid })).status).to.equal(400);
+    }
     expect((await post('/register', { ...credentials, email: {} })).status).to.equal(400);
     expect((await post('/register', { email, password: 'short' })).status).to.equal(400);
   });
@@ -149,10 +153,15 @@ describe('MySQL authentication and private notes', () => {
     expect(created.status).to.equal(201);
     const { note } = await created.json();
     expect(note.title).to.equal('Test');
+    expect(Date.parse(note.createdAt)).to.be.closeTo(Date.now(), 10000);
+    expect(note.updatedAt).to.equal(note.createdAt);
     expect((await (await notes(cookie)).json()).notes).to.deep.equal([note]);
     const path = '/' + note.id;
     const updated = await notes(cookie, 'PUT', path, { title: 'Edit', content: 'New' });
     expect(updated.status).to.equal(200);
+    const { note: edited } = await updated.json();
+    expect(edited.createdAt).to.equal(note.createdAt);
+    expect(Date.parse(edited.updatedAt)).to.be.closeTo(Date.now(), 10000);
     const read = await notes(cookie, 'GET', path);
     expect((await read.json()).note).to.include({ title: 'Edit', content: 'New' });
     expect((await notes(cookie, 'DELETE', path)).status).to.equal(204);

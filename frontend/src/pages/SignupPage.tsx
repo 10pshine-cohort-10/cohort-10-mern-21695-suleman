@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowLeft, Eye, EyeOff, Check } from 'lucide-react';
+import { ArrowLeft, Eye, EyeOff } from 'lucide-react';
 import { authApi } from '../lib/authApi';
 
 interface SignupPageProps {
@@ -260,23 +260,15 @@ export const SignupPage: React.FC<SignupPageProps> = ({
 
             {/* Terms Row Checkbox */}
             <div className="flex items-start gap-2.5 pt-1">
-              <button
-                type="button"
+              <input
+                type="checkbox"
                 id="terms-checkbox"
-                role="checkbox"
-                aria-checked={agreedToTerms}
-                onClick={() => setAgreedToTerms(!agreedToTerms)}
-                className={`w-[18px] h-[18px] rounded-[4px] border shrink-0 mt-0.5 flex items-center justify-center transition-all cursor-pointer ${
-                  agreedToTerms
-                    ? 'bg-[#7C6FFF] border-[#7C6FFF] text-white shadow-[0_0_8px_rgba(124,111,255,0.5)]'
-                    : 'bg-white/[0.05] border-white/20 hover:border-white/40'
-                }`}
-              >
-                {agreedToTerms && <Check size={12} strokeWidth={3} />}
-              </button>
+                checked={agreedToTerms}
+                onChange={event => setAgreedToTerms(event.target.checked)}
+                className="size-[18px] shrink-0 mt-0.5 cursor-pointer accent-[#7C6FFF]"
+              />
               <label
                 htmlFor="terms-checkbox"
-                onClick={() => setAgreedToTerms(!agreedToTerms)}
                 className="text-[13px] text-[#F5F4F0]/45 font-normal leading-snug cursor-pointer select-none"
               >
                 I agree to the Terms of Service and Privacy Policy

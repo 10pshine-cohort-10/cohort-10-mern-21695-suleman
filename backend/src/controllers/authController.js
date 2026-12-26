@@ -5,6 +5,14 @@ const { transaction } = require('../config/db');
 const User = require('../models/User');
 const { createSession, sendTokenResponse, clearSession } = require('../utils/token');
 
+function validEmail(email) {
+  if (email.length > 254 || /\s/.test(email)) return false;
+  const parts = email.split('@');
+  if (parts.length !== 2 || !parts[0]) return false;
+  const labels = parts[1].split('.');
+  return labels.length > 1 && labels.every(label => label.length > 0);
+}
+
 function validateCredentials(req, res, next) {
   const { email, password } = req.body ?? {};
   if (typeof email !== 'string' || typeof password !== 'string' || !password) {
@@ -12,7 +20,7 @@ function validateCredentials(req, res, next) {
   }
 
   req.body.email = email.trim().toLowerCase();
-  if (req.body.email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(req.body.email)) {
+  if (!validEmail(req.body.email)) {
     throw new ApiError(400, 'Please enter a valid email.');
   }
   next();

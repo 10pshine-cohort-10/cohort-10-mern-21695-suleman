@@ -5,7 +5,7 @@ const fields = `CAST(id AS CHAR) AS id, title, content,
 
 async function list(userId) {
   const [rows] = await pool.execute(
-    `SELECT ${fields} FROM notes WHERE user_id = ? ORDER BY updated_at DESC, id DESC`,
+    `SELECT ${fields} FROM notes WHERE user_id = ? ORDER BY updated_at DESC, notes.id DESC`,
     [userId]
   );
   return rows;
@@ -22,7 +22,8 @@ async function find(userId, id, connection = pool) {
 function create(userId, { title, content }) {
   return transaction(async connection => {
     await connection.execute(
-      'INSERT INTO notes (user_id, title, content) VALUES (?, ?, ?)',
+      `INSERT INTO notes (user_id, title, content, created_at, updated_at)
+       VALUES (?, ?, ?, UTC_TIMESTAMP(3), UTC_TIMESTAMP(3))`,
       [userId, title, content]
     );
     const [[row]] = await connection.query('SELECT CAST(LAST_INSERT_ID() AS CHAR) AS id');
@@ -33,7 +34,8 @@ function create(userId, { title, content }) {
 function update(userId, id, { title, content }) {
   return transaction(async connection => {
     await connection.execute(
-      'UPDATE notes SET title = ?, content = ? WHERE user_id = ? AND id = CAST(? AS UNSIGNED)',
+      `UPDATE notes SET title = ?, content = ?, updated_at = UTC_TIMESTAMP(3)
+       WHERE user_id = ? AND id = CAST(? AS UNSIGNED)`,
       [title, content, userId, id]
     );
     return find(userId, id, connection);

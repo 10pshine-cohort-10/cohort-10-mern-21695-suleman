@@ -1,5 +1,5 @@
 // API base URL — Vite exposes env vars prefixed with VITE_
-const BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:5000/api';
+const BASE_URL = import.meta.env?.VITE_API_URL ?? 'http://localhost:5000/api';
 
 export interface AuthUser {
   id: string;

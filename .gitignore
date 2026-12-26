@@ -9,6 +9,8 @@ frontend/dist/
 # Local audit / temp files
 .audit/
 *.log
+coverage/
+.scannerwork/
 
 # Editor / OS files
 .DS_Store

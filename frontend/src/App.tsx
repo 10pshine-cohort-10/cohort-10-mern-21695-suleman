@@ -13,7 +13,10 @@ import { DashboardPage } from './pages/DashboardPage';
 import { authApi, AuthError, type AuthUser } from './lib/authApi';
 
 function currentPath() {
-  return window.location.pathname.replace(/\/+$/, '') || '/';
+  const path = globalThis.location.pathname;
+  let end = path.length;
+  while (end > 1 && path[end - 1] === '/') end--;
+  return path.slice(0, end) || '/';
 }
 
 export function App() {
