@@ -29,10 +29,10 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenAuth }) => {
   // Handle scroll effect
   useEffect(() => {
     const handleScroll = () => {
-      setScrolled(window.scrollY > 20);
+      setScrolled(globalThis.scrollY > 20);
     };
-    window.addEventListener('scroll', handleScroll);
-    return () => window.removeEventListener('scroll', handleScroll);
+    globalThis.addEventListener('scroll', handleScroll);
+    return () => globalThis.removeEventListener('scroll', handleScroll);
   }, []);
 
   // Keyboard shortcut listener for Command+K / Ctrl+K
@@ -43,8 +43,8 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenAuth }) => {
         setShowSearchModal((prev) => !prev);
       }
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    globalThis.addEventListener('keydown', handleKeyDown);
+    return () => globalThis.removeEventListener('keydown', handleKeyDown);
   }, []);
 
   return (
@@ -62,7 +62,7 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenAuth }) => {
         <div className="max-w-[1440px] mx-auto px-6 md:px-12 flex items-center justify-between">
           {/* Brand Logo with Glow */}
           <a
-            href="#"
+            href="/"
             className="flex items-center gap-3 group cursor-pointer select-none"
           >
             <div className="relative flex items-center justify-center w-9 h-9 rounded-[10px] bg-gradient-to-br from-[#7C6FFF] to-[#5142E6] shadow-[0_0_16px_rgba(124,111,255,0.45)] group-hover:shadow-[0_0_24px_rgba(124,111,255,0.7)] group-hover:scale-105 transition-all duration-300">
@@ -313,9 +313,9 @@ export const Navbar: React.FC<NavbarProps> = ({ onOpenAuth }) => {
                   .filter((item) =>
                     item.title.toLowerCase().includes(modalSearch.toLowerCase())
                   )
-                  .map((item, idx) => (
+                  .map(item => (
                     <a
-                      key={idx}
+                      key={item.title}
                       href={item.href}
                       onClick={() => setShowSearchModal(false)}
                       className="flex items-center justify-between px-3 py-2.5 rounded-[8px] text-white/80 hover:text-white hover:bg-white/[0.05] transition-colors"

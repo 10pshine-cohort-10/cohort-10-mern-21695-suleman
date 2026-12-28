@@ -227,10 +227,14 @@ describe('MySQL authentication and private notes', () => {
     this.timeout(30000);
     const { cookie } = await register();
     const original = nodemailer.createTransport;
+    const originalOrigin = process.env.CLIENT_ORIGIN;
     let token;
     try {
       process.env.SMTP_URL = 'smtp://localhost';
       process.env.MAIL_FROM = 'sender@example.test';
+      process.env.CLIENT_ORIGIN = 'http://example.test';
+      expect((await post('/forgot', { email })).status).to.equal(503);
+      process.env.CLIENT_ORIGIN = 'https://example.test';
       nodemailer.createTransport = () => ({
         sendMail: async message => { token = message.text.split('#reset=')[1]; },
       });
@@ -247,6 +251,8 @@ describe('MySQL authentication and private notes', () => {
       expect((await post('/login', credentials)).status).to.equal(401);
       expect((await post('/login', { email, password: 'replacement' })).status).to.equal(200);
     } finally {
+      if (originalOrigin === undefined) delete process.env.CLIENT_ORIGIN;
+      else process.env.CLIENT_ORIGIN = originalOrigin;
       nodemailer.createTransport = original;
     }
   });

@@ -6,7 +6,7 @@ interface HeroProps {
 }
 
 export const Hero: React.FC<HeroProps> = ({ onOpenAuth }) => {
-  const containerRef = useRef<HTMLDivElement | null>(null);
+  const containerRef = useRef<HTMLElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   // Smooth mouse parallax physics
@@ -14,19 +14,28 @@ export const Hero: React.FC<HeroProps> = ({ onOpenAuth }) => {
   const mouseX = useSpring(0, springConfig);
   const mouseY = useSpring(0, springConfig);
 
-  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!containerRef.current) return;
-    const rect = containerRef.current.getBoundingClientRect();
-    const x = (e.clientX - rect.left) / rect.width - 0.5;
-    const y = (e.clientY - rect.top) / rect.height - 0.5;
-    mouseX.set(x * 24);
-    mouseY.set(y * 18);
-  };
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    const handleMouseMove = (e: MouseEvent) => {
+      const rect = container.getBoundingClientRect();
+      const x = (e.clientX - rect.left) / rect.width - 0.5;
+      const y = (e.clientY - rect.top) / rect.height - 0.5;
+      mouseX.set(x * 24);
+      mouseY.set(y * 18);
+    };
 
-  const handleMouseLeave = () => {
-    mouseX.set(0);
-    mouseY.set(0);
-  };
+    const handleMouseLeave = () => {
+      mouseX.set(0);
+      mouseY.set(0);
+    };
+    container.addEventListener('mousemove', handleMouseMove);
+    container.addEventListener('mouseleave', handleMouseLeave);
+    return () => {
+      container.removeEventListener('mousemove', handleMouseMove);
+      container.removeEventListener('mouseleave', handleMouseLeave);
+    };
+  }, [mouseX, mouseY]);
 
   // Subtle animated glowing aurora/sheen along the silk wave contours
   useEffect(() => {
@@ -85,8 +94,6 @@ export const Hero: React.FC<HeroProps> = ({ onOpenAuth }) => {
   return (
     <section
       ref={containerRef}
-      onMouseMove={handleMouseMove}
-      onMouseLeave={handleMouseLeave}
       className="relative w-full min-h-[680px] lg:h-[720px] bg-[#0a0a0f] flex items-center justify-center overflow-hidden px-6 sm:px-12 lg:px-24 pt-8 pb-16"
     >
       {/* === BACKGROUND: Dark Flowing Iridescent Silk Waves === */}
@@ -263,7 +270,7 @@ export const Hero: React.FC<HeroProps> = ({ onOpenAuth }) => {
                 scale: { type: 'spring', stiffness: 100, damping: 18 },
                 y: {
                   repeat: Infinity,
-                  duration: 4.0,
+                  duration: 4,
                   ease: [0.44, 0, 0.56, 1],
                 },
               }}
@@ -300,12 +307,12 @@ export const Hero: React.FC<HeroProps> = ({ onOpenAuth }) => {
                 scale: { type: 'spring', stiffness: 85, damping: 17 },
                 y: {
                   repeat: Infinity,
-                  duration: 5.0,
+                  duration: 5,
                   ease: [0.44, 0, 0.56, 1],
                 },
                 rotate: {
                   repeat: Infinity,
-                  duration: 5.0,
+                  duration: 5,
                   ease: [0.44, 0, 0.56, 1],
                 },
               }}

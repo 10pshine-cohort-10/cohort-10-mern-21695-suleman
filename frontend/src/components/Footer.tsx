@@ -17,7 +17,7 @@ export const Footer: React.FC<FooterProps> = ({ onOpenAuth }) => {
   const [email, setEmail] = useState('');
   const [subscribed, setSubscribed] = useState(false);
 
-  const handleSubscribe = (e: React.FormEvent) => {
+  const handleSubscribe = (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (email.trim().includes('@')) {
       setSubscribed(true);
@@ -88,7 +88,7 @@ export const Footer: React.FC<FooterProps> = ({ onOpenAuth }) => {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-12 lg:gap-8 pt-4">
           {/* Brand & Identity Column (5 cols) */}
           <div className="lg:col-span-5 flex flex-col items-start gap-6">
-            <a href="#" className="flex items-center gap-3 group">
+            <a href="/" className="flex items-center gap-3 group">
               <div className="flex items-center justify-center w-8 h-8 rounded-[8px] bg-gradient-to-br from-[#7C6FFF] to-[#5142E6] shadow-[0_0_14px_rgba(124,111,255,0.4)] group-hover:scale-105 transition-transform">
                 <svg
                   viewBox="0 0 24 24"
@@ -126,23 +126,10 @@ export const Footer: React.FC<FooterProps> = ({ onOpenAuth }) => {
               <Activity size={12} className="text-emerald-400/80 ml-1" />
             </div>
 
-            {/* Social Links */}
-            <div className="flex items-center gap-3 pt-2">
-              {[
-                { name: 'X / Twitter', icon: '𝕏', href: '#' },
-                { name: 'GitHub', icon: 'git', href: '#' },
-                { name: 'Discord', icon: '👾', href: '#' },
-              ].map((s) => (
-                <a
-                  key={s.name}
-                  href={s.href}
-                  className="w-9 h-9 rounded-[8px] bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.06] hover:border-white/[0.15] text-[#F5F4F0]/70 hover:text-white flex items-center justify-center text-[12px] font-mono transition-all duration-200"
-                  aria-label={s.name}
-                >
-                  {s.icon}
-                </a>
-              ))}
-            </div>
+            <a href="https://github.com/10pshine-cohort-10/cohort-10-mern-21695-suleman"
+              className="text-sm text-[#b7acff] hover:underline">
+              Project on GitHub
+            </a>
           </div>
 
           {/* Links Column 1: Product (2.5 cols) */}
@@ -193,43 +180,15 @@ export const Footer: React.FC<FooterProps> = ({ onOpenAuth }) => {
               Resources
             </span>
             <div className="flex flex-col gap-2.5">
-              <a
-                href="#"
-                onClick={(e) => {
-                  e.preventDefault();
-                  alert('Documentation is built directly into Noteflow.');
-                }}
-                className="text-[#F5F4F0]/60 hover:text-white transition-colors"
-              >
-                Documentation
+              <a href="#about" className="text-[#F5F4F0]/60 hover:text-white transition-colors">
+                Workspace preview
               </a>
-              <a
-                href="#"
-                onClick={(e) => {
-                  e.preventDefault();
-                  alert('Shortcuts: ⌘+K (Search), ⌘+N (New Note)');
-                }}
-                className="text-[#F5F4F0]/60 hover:text-white transition-colors"
-              >
-                Keyboard Shortcuts
+              <a href="#how-it-works" className="text-[#F5F4F0]/60 hover:text-white transition-colors">
+                How it works
               </a>
-              <a
-                href="#"
-                className="text-[#F5F4F0]/60 hover:text-white transition-colors"
-              >
-                PKM Workflow Guide
-              </a>
-              <a
-                href="#"
-                className="text-[#F5F4F0]/60 hover:text-white transition-colors"
-              >
-                Community Discord
-              </a>
-              <a
-                href="#"
-                className="text-[#F5F4F0]/60 hover:text-white transition-colors"
-              >
-                Changelog & Releases
+              <a href="https://github.com/10pshine-cohort-10/cohort-10-mern-21695-suleman/issues"
+                className="text-[#F5F4F0]/60 hover:text-white transition-colors">
+                Report an issue
               </a>
             </div>
           </div>
@@ -242,32 +201,12 @@ export const Footer: React.FC<FooterProps> = ({ onOpenAuth }) => {
             <div className="flex flex-col gap-2.5">
               <div className="flex items-center gap-1.5 text-emerald-400/90 font-medium">
                 <Shield size={14} />
-                <span>Zero Ads, Zero Data Selling</span>
+                <span>Private notes</span>
               </div>
-              <p className="text-[12px] text-[#F5F4F0]/40 leading-[1.6]">
-                Your thoughts belong solely to you. Everything is encrypted
-                in-transit and at rest.
+              <p className="text-[12px] text-[#F5F4F0]/60 leading-[1.6]">
+                Your notes are linked to your account. Sign out on shared devices
+                to end your session.
               </p>
-              <div className="flex flex-col gap-2 pt-2">
-                <a
-                  href="#"
-                  className="text-[#F5F4F0]/50 hover:text-white transition-colors"
-                >
-                  Privacy Policy
-                </a>
-                <a
-                  href="#"
-                  className="text-[#F5F4F0]/50 hover:text-white transition-colors"
-                >
-                  Terms of Service
-                </a>
-                <a
-                  href="#"
-                  className="text-[#F5F4F0]/50 hover:text-white transition-colors"
-                >
-                  Security Architecture
-                </a>
-              </div>
             </div>
           </div>
         </div>

@@ -10,7 +10,7 @@ interface Props {
   onChange: (content: string) => void;
 }
 
-export default function RichEditor({ initial, disabled, onChange }: Props) {
+export default function RichEditor({ initial, disabled, onChange }: Readonly<Props>) {
   const [url, setUrl] = useState<string | null>(null);
   const [html] = useState(() => editorHtml(initial));
   const editor = useEditor({

@@ -6,7 +6,7 @@ import { Ticker } from './components/Ticker';
 import { Features } from './components/Features';
 import { Organize } from './components/Organize';
 import { ProductPreview } from './components/ProductPreview';
-import { CTA } from './components/CTA';
+import { CTA as CallToAction } from './components/CTA';
 import { Footer } from './components/Footer';
 import { LoginPage } from './pages/LoginPage';
 import { SignupPage } from './pages/SignupPage';
@@ -27,18 +27,18 @@ export function App() {
 
   useEffect(() => {
     const onPopState = () => setPath(currentPath());
-    window.addEventListener('popstate', onPopState);
-    return () => window.removeEventListener('popstate', onPopState);
+    globalThis.addEventListener('popstate', onPopState);
+    return () => globalThis.removeEventListener('popstate', onPopState);
   }, []);
 
   function navigate(destination: string, replace = false) {
     if (replace || destination === '/dashboard') {
-      window.history.replaceState({}, '', destination);
+      globalThis.history.replaceState({}, '', destination);
     } else {
-      window.history.pushState({}, '', destination);
+      globalThis.history.pushState({}, '', destination);
     }
     setPath(destination);
-    window.scrollTo({ top: 0, behavior: 'instant' });
+    globalThis.scrollTo({ top: 0, behavior: 'instant' });
   }
 
   useEffect(() => {
@@ -64,10 +64,10 @@ export function App() {
     }
 
     checkSession();
-    window.addEventListener('focus', checkSession);
+    globalThis.addEventListener('focus', checkSession);
     return () => {
       controller.abort();
-      window.removeEventListener('focus', checkSession);
+      globalThis.removeEventListener('focus', checkSession);
     };
   }, [path]);
 
@@ -89,7 +89,7 @@ export function App() {
               Try again
             </button>
           </div>
-        ) : <p role="status">Checking your session…</p>}
+        ) : <output>Checking your session…</output>}
       </main>
     );
   }
@@ -106,7 +106,7 @@ export function App() {
         <Features />
         <Organize />
         <ProductPreview />
-        <CTA onOpenAuth={openAuth} />
+        <CallToAction onOpenAuth={openAuth} />
       </main>
       <Footer onOpenAuth={openAuth} />
     </div>

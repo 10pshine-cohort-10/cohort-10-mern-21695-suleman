@@ -20,7 +20,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   const [error, setError] = useState(location.search === '?oauth=failed'
     ? 'Sign-in failed. Use your original sign-in method or create a new account.' : '');
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!email || !password) return;
 

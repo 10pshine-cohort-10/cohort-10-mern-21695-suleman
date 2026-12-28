@@ -6,7 +6,18 @@ const { ApiError } = require('../middleware/errors');
 const User = require('../models/User');
 const { validEmail } = require('./authController');
 
-const enabled = () => Boolean(process.env.SMTP_URL && process.env.MAIL_FROM);
+function recoveryOrigin() {
+  const origin = process.env.CLIENT_ORIGIN;
+  if (!origin || !URL.canParse(origin)) return null;
+  const url = new URL(origin);
+  if (url.origin !== origin) return null;
+  const local = process.env.NODE_ENV !== 'production' &&
+    ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+  if (url.protocol === 'https:' || (local && url.protocol === 'http:')) return origin;
+  return null;
+}
+
+const enabled = () => Boolean(process.env.SMTP_URL && process.env.MAIL_FROM && recoveryOrigin());
 const digest = token => createHash('sha256').update(token).digest();
 
 async function requestReset(req, res) {
@@ -24,7 +35,7 @@ async function requestReset(req, res) {
        ON DUPLICATE KEY UPDATE token_hash = ?, expires_at = UTC_TIMESTAMP() + INTERVAL 15 MINUTE`,
       [user.id, digest(token), digest(token)]
     );
-    const origin = process.env.CLIENT_ORIGIN || 'http://localhost:5173';
+    const origin = recoveryOrigin();
     try {
       await nodemailer.createTransport(process.env.SMTP_URL).sendMail({
         from: process.env.MAIL_FROM, to: { address: user.email, name: '' },

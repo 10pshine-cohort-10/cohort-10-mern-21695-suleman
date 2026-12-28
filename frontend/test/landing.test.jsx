@@ -1,6 +1,8 @@
 import { jest } from '@jest/globals';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { Navbar } from '../src/components/Navbar';
+import { Footer } from '../src/components/Footer';
+import { Ticker } from '../src/components/Ticker';
 import { Hero } from '../src/components/Hero';
 
 afterEach(() => jest.restoreAllMocks());
@@ -34,9 +36,31 @@ test('the landing animation releases its frame when the page is unmounted', () =
   };
   jest.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context);
   const cancel = jest.spyOn(window, 'cancelAnimationFrame');
-  const { unmount } = render(<Hero />);
+  const { unmount, container } = render(<Hero />);
+  const section = container.querySelector('section');
+  jest.spyOn(section, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width: 800, height: 600 });
+  const remove = jest.spyOn(section, 'removeEventListener');
+  fireEvent.mouseMove(section, { clientX: 100, clientY: 200 });
+  fireEvent.mouseLeave(section);
   expect(context.fillRect).toHaveBeenCalled();
   fireEvent.resize(window);
   unmount();
   expect(cancel).toHaveBeenCalled();
+  expect(remove).toHaveBeenCalledWith('mousemove', expect.any(Function));
+  expect(remove).toHaveBeenCalledWith('mouseleave', expect.any(Function));
+});
+
+test('footer navigation uses real destinations and opens signup', () => {
+  const open = jest.fn();
+  render(<Footer onOpenAuth={open} />);
+  for (const link of screen.getAllByRole('link')) {
+    expect(link.getAttribute('href')).toMatch(/^(?:\/|#(?:about|features|how-it-works)|https:\/\/github\.com\/.+)$/);
+  }
+  fireEvent.click(screen.getByText('App Workspace'));
+  expect(open).toHaveBeenCalledWith('signup');
+});
+
+test('the ticker repeats its messages for a continuous scroll', () => {
+  render(<Ticker />);
+  expect(screen.getAllByText('Instant capture')).toHaveLength(4);
 });

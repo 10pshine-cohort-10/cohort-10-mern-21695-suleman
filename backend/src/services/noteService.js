@@ -13,7 +13,7 @@ function visibleText(content) {
     ontext(value) { if (!depth) text += value; },
   });
   parser.end(content.slice(prefix.length));
-  return text.replace(/[\s\u200B-\u200D\uFEFF]/gu, '');
+  return text.replaceAll(/[\s\u200B-\u200D\uFEFF]/gu, '');
 }
 
 class InvalidNote extends Error {}

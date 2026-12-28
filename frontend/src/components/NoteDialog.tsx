@@ -15,7 +15,7 @@ interface Props {
   onExpired: () => void;
 }
 
-export function NoteDialog({ action, onClose, onSaved, onDeleted, onExpired }: Props) {
+export function NoteDialog({ action, onClose, onSaved, onDeleted, onExpired }: Readonly<Props>) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [title, setTitle] = useState(action.note?.title ?? '');
   const [content, setContent] = useState(action.note?.content ?? '');
@@ -25,7 +25,8 @@ export function NoteDialog({ action, onClose, onSaved, onDeleted, onExpired }: P
   const deleting = action.kind === 'delete';
 
   useEffect(() => {
-    const element = dialog.current!;
+    const element = dialog.current;
+    if (!element) return;
     element.showModal();
     return () => element.close();
   }, []);
@@ -35,7 +36,14 @@ export function NoteDialog({ action, onClose, onSaved, onDeleted, onExpired }: P
     else onClose();
   }
 
-  async function submit(event: React.FormEvent) {
+  function handleFailure(err: unknown) {
+    if (err instanceof AuthError && err.status === 401) return onExpired();
+    if (!deleting && err instanceof AuthError && [404, 409].includes(err.status)) setConflict(true);
+    setError(err instanceof AuthError ? err.message : 'Connection lost. Please try again.');
+    setBusy(false);
+  }
+
+  async function submit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
     setBusy(true);
@@ -52,12 +60,13 @@ export function NoteDialog({ action, onClose, onSaved, onDeleted, onExpired }: P
         else onSaved(result.note);
       }
     } catch (err) {
-      if (err instanceof AuthError && err.status === 401) return onExpired();
-      if (!deleting && err instanceof AuthError && [404, 409].includes(err.status)) setConflict(true);
-      setError(err instanceof AuthError ? err.message : 'Connection lost. Please try again.');
-      setBusy(false);
+      handleFailure(err);
     }
   }
+
+  const editHeading = action.note ? 'Edit note' : 'New note';
+  const saveLabel = conflict ? 'Save as copy' : 'Save';
+  const actionLabel = deleting ? 'Delete' : saveLabel;
 
   return (
     <dialog ref={dialog} aria-labelledby="dialog-heading"
@@ -66,7 +75,7 @@ export function NoteDialog({ action, onClose, onSaved, onDeleted, onExpired }: P
       <form onSubmit={submit} className="space-y-5 p-6">
         <div className="flex items-center justify-between">
           <h2 id="dialog-heading" className="text-xl font-semibold">
-            {deleting ? 'Delete note?' : action.note ? 'Edit note' : 'New note'}
+            {deleting ? 'Delete note?' : editHeading}
           </h2>
           <button type="button" disabled={busy} aria-label="Close" onClick={close}><X size={19} /></button>
         </div>
@@ -76,7 +85,7 @@ export function NoteDialog({ action, onClose, onSaved, onDeleted, onExpired }: P
           <div className="rounded-xl border border-white/10 bg-black/20 px-4 focus-within:border-[#9B8FFF]">
             <input aria-label="Title" maxLength={255} value={title} placeholder="Title" disabled={busy}
               onChange={e => setTitle(e.target.value)} className="w-full py-4 text-xl font-semibold outline-none" />
-            <Suspense fallback={<p role="status">Loading editor…</p>}>
+            <Suspense fallback={<output>Loading editor…</output>}>
               <RichEditor initial={action.note?.content ?? ''} disabled={busy} onChange={setContent} />
             </Suspense>
           </div>
@@ -87,7 +96,7 @@ export function NoteDialog({ action, onClose, onSaved, onDeleted, onExpired }: P
           <button type="button" disabled={busy} onClick={close} className="rounded-lg px-4 py-2 hover:bg-white/5">Cancel</button>
           <button disabled={busy || (!deleting && (content.length > 50000 || (!title.trim() && !content.trim())))}
             className={`rounded-lg px-5 py-2 disabled:opacity-50 ${deleting ? 'bg-red-600' : 'bg-[#6857e7]'}`}>
-            {busy ? 'Working…' : deleting ? 'Delete' : conflict ? 'Save as copy' : 'Save'}
+            {busy ? 'Working…' : actionLabel}
           </button>
         </div>
       </form>

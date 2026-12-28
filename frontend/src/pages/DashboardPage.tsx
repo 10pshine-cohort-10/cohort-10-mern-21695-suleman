@@ -12,7 +12,7 @@ interface DashboardPageProps {
 
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
-export function DashboardPage({ user, onLogout }: DashboardPageProps) {
+export function DashboardPage({ user, onLogout }: Readonly<DashboardPageProps>) {
   const [notes, setNotes] = useState<Note[]>([]);
   const [status, setStatus] = useState<'loading' | 'error' | 'ready'>('loading');
   const [profile, setProfile] = useState(false);
@@ -112,9 +112,9 @@ export function DashboardPage({ user, onLogout }: DashboardPageProps) {
                 <Plus size={18} /> New note
               </button>
             </header>
-            {status === 'loading' && <p className="mt-10" role="status">Loading notes…</p>}
+            {status === 'loading' && <output className="block mt-10">Loading notes…</output>}
             {status === 'error' && (
-              <div className="mt-10" role="alert">Couldn’t load your notes.
+              <div className="mt-10" role="alert"><span>Couldn’t load your notes.</span>
                 <button className="ml-3 text-[#b7acff] underline" onClick={() => setStatus('loading')}>Try again</button>
               </div>
             )}
@@ -160,7 +160,7 @@ export function DashboardPage({ user, onLogout }: DashboardPageProps) {
                   ))}
                 </ul>
                 {!visible.length && (
-                  <p role="status" className="py-12 text-center">No matching notes.
+                  <p className="py-12 text-center"><output>No matching notes.</output>
                     <button className="ml-2 text-[#b7acff] underline" onClick={resetFilters}>Clear filters</button>
                   </p>
                 )}

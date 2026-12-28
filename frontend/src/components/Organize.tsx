@@ -72,7 +72,7 @@ export const Organize: React.FC = () => {
         <div className="lg:col-span-6 flex justify-center order-2 lg:order-1">
           <div className="flex flex-col gap-3 w-full max-w-[420px]">
             {miniNotes.map((row, rIdx) => (
-              <div key={rIdx} className="flex gap-3 w-full">
+              <div key={row.map(note => note.label).join("|")} className="flex gap-3 w-full">
                 {row.map((note, cIdx) => (
                   <motion.div
                     key={note.label}

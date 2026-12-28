@@ -44,13 +44,17 @@ async function start() {
   logger.info({ event: 'server.started', port }, 'API listening');
 }
 
-if (require.main === module) {
-  start().catch(async (error) => {
+async function run() {
+  try {
+    await start();
+  } catch (error) {
     logger.fatal({ event: 'server.failed', code: error.code || 'STARTUP_ERROR' },
       process.env.JWT_SECRET ? 'Unable to start NotesFlow' : 'Set JWT_SECRET in backend/.env.');
     await pool.end();
     process.exitCode = 1;
-  });
+  }
 }
+
+if (require.main === module) void run();
 
 module.exports = app;

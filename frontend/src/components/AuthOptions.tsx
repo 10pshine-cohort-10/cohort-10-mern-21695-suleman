@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { request } from '../lib/authApi';
 
-export function SocialButtons({ providers, agreedToTerms }: { providers: string[]; agreedToTerms?: boolean }) {
+export function SocialButtons({ providers, agreedToTerms }: Readonly<{ providers: string[]; agreedToTerms?: boolean }>) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   async function start(provider: string) {
@@ -30,12 +30,12 @@ export function SocialButtons({ providers, agreedToTerms }: { providers: string[
   </div>;
 }
 
-export function Recovery({ reset }: { reset: boolean }) {
+export function Recovery({ reset }: Readonly<{ reset: boolean }>) {
   const [value, setValue] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [done, setDone] = useState(false);
-  async function submit(event: React.FormEvent) {
+  async function submit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
     const token = new URLSearchParams(location.hash.slice(1)).get('reset');
@@ -65,7 +65,7 @@ export function Recovery({ reset }: { reset: boolean }) {
           {reset ? 'Change password' : 'Send reset link'}
         </button>
       </>}
-      {message && <p role="status">{message}</p>}
+      {message && <output>{message}</output>}
       <a className="text-[#b7acff] underline" href="/login">Back to login</a>
     </form>
   </main>;
