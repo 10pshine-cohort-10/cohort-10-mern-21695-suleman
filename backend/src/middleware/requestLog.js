@@ -4,7 +4,7 @@ const logger = require('../config/logger');
 // Use fixed route names so query strings and arbitrary URL segments stay private.
 function routeName(path) {
   if (/^\/api\/notes\/\d+\/?$/.test(path)) return '/api/notes/:id';
-  if (/^\/api\/(health|notes|auth\/(login|logout|register|me))\/?$/.test(path)) return path;
+  if (/^\/api\/(health|notes|auth\/(login|logout|register|me|options|forgot|reset|oauth\/(google|github)(\/callback)?))\/?$/.test(path)) return path;
   return 'unmatched';
 }
 

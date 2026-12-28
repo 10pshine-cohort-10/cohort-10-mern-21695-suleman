@@ -9,8 +9,8 @@ export type NoteAction = { kind: 'edit'; note?: Note } | { kind: 'delete'; note:
 
 interface Props {
   action: NoteAction;
-  onClose: () => void;
-  onSaved: (note: Note) => void;
+  onClose: (refresh?: boolean) => void;
+  onSaved: (note: Note, refresh?: boolean) => void;
   onDeleted: (id: string) => void;
   onExpired: () => void;
 }
@@ -21,6 +21,7 @@ export function NoteDialog({ action, onClose, onSaved, onDeleted, onExpired }: P
   const [content, setContent] = useState(action.note?.content ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [conflict, setConflict] = useState(false);
   const deleting = action.kind === 'delete';
 
   useEffect(() => {
@@ -28,6 +29,11 @@ export function NoteDialog({ action, onClose, onSaved, onDeleted, onExpired }: P
     element.showModal();
     return () => element.close();
   }, []);
+
+  function close() {
+    if (conflict) onClose(true);
+    else onClose();
+  }
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -39,11 +45,15 @@ export function NoteDialog({ action, onClose, onSaved, onDeleted, onExpired }: P
         await notesApi.remove(action.note.id);
         onDeleted(action.note.id);
       } else {
-        const result = await notesApi.save({ title, content }, action.note?.id);
-        onSaved(result.note);
+        const result = conflict
+          ? await notesApi.save({ title, content })
+          : await notesApi.save({ title, content, updatedAt: action.note?.updatedAt }, action.note?.id);
+        if (conflict) onSaved(result.note, true);
+        else onSaved(result.note);
       }
     } catch (err) {
       if (err instanceof AuthError && err.status === 401) return onExpired();
+      if (!deleting && err instanceof AuthError && [404, 409].includes(err.status)) setConflict(true);
       setError(err instanceof AuthError ? err.message : 'Connection lost. Please try again.');
       setBusy(false);
     }
@@ -51,14 +61,14 @@ export function NoteDialog({ action, onClose, onSaved, onDeleted, onExpired }: P
 
   return (
     <dialog ref={dialog} aria-labelledby="dialog-heading"
-      onCancel={event => { event.preventDefault(); if (!busy) onClose(); }}
+      onCancel={event => { event.preventDefault(); if (!busy) close(); }}
       className="m-auto w-[92vw] max-w-xl rounded-2xl border border-white/15 bg-[#181820] text-white shadow-2xl backdrop:bg-black/70">
       <form onSubmit={submit} className="space-y-5 p-6">
         <div className="flex items-center justify-between">
           <h2 id="dialog-heading" className="text-xl font-semibold">
             {deleting ? 'Delete note?' : action.note ? 'Edit note' : 'New note'}
           </h2>
-          <button type="button" disabled={busy} aria-label="Close" onClick={onClose}><X size={19} /></button>
+          <button type="button" disabled={busy} aria-label="Close" onClick={close}><X size={19} /></button>
         </div>
         {deleting ? (
           <p className="break-words text-white/75">“{title || 'Untitled'}” will be permanently deleted.</p>
@@ -74,10 +84,10 @@ export function NoteDialog({ action, onClose, onSaved, onDeleted, onExpired }: P
         {!deleting && content.length > 50000 && <p role="alert">Shorten the note to fit 50,000 characters including formatting.</p>}
         {error && <p role="alert" className="text-red-300">{error}</p>}
         <div className="flex justify-end gap-3 text-sm font-medium">
-          <button type="button" disabled={busy} onClick={onClose} className="rounded-lg px-4 py-2 hover:bg-white/5">Cancel</button>
+          <button type="button" disabled={busy} onClick={close} className="rounded-lg px-4 py-2 hover:bg-white/5">Cancel</button>
           <button disabled={busy || (!deleting && (content.length > 50000 || (!title.trim() && !content.trim())))}
             className={`rounded-lg px-5 py-2 disabled:opacity-50 ${deleting ? 'bg-red-600' : 'bg-[#6857e7]'}`}>
-            {busy ? 'Working…' : deleting ? 'Delete' : 'Save'}
+            {busy ? 'Working…' : deleting ? 'Delete' : conflict ? 'Save as copy' : 'Save'}
           </button>
         </div>
       </form>

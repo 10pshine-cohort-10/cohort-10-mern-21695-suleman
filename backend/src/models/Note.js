@@ -31,10 +31,20 @@ function create(userId, { title, content }) {
   });
 }
 
-function update(userId, id, { title, content }) {
+class NoteConflict extends Error {}
+
+function update(userId, id, { title, content, updatedAt }) {
   return transaction(async connection => {
+    const [rows] = await connection.execute(
+      'SELECT updated_at FROM notes WHERE user_id = ? AND id = CAST(? AS UNSIGNED) FOR UPDATE',
+      [userId, id]
+    );
+    if (!rows.length) return undefined;
+    if (rows[0].updated_at.toISOString() !== updatedAt) throw new NoteConflict();
+    // Advance the revision even for two writes in the same millisecond.
     await connection.execute(
-      `UPDATE notes SET title = ?, content = ?, updated_at = UTC_TIMESTAMP(3)
+      `UPDATE notes SET title = ?, content = ?,
+       updated_at = GREATEST(UTC_TIMESTAMP(3), updated_at + INTERVAL 1000 MICROSECOND)
        WHERE user_id = ? AND id = CAST(? AS UNSIGNED)`,
       [title, content, userId, id]
     );
@@ -50,4 +60,4 @@ async function remove(userId, id) {
   return result.affectedRows === 1;
 }
 
-module.exports = { list, find, create, update, remove };
+module.exports = { list, find, create, update, remove, NoteConflict };

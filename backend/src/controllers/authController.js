@@ -75,4 +75,4 @@ function getMe(req, res) {
   res.json({ success: true, user: req.user });
 }
 
-module.exports = { validateCredentials, register, login, logout, getMe };
+module.exports = { validEmail, validateCredentials, register, login, logout, getMe };

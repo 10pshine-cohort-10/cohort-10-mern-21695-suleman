@@ -1,3 +1,4 @@
+import { createRequire } from 'node:module';
 import { expect } from 'chai';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
@@ -9,6 +10,7 @@ if (!process.env.MYSQL_TEST_DATABASE || process.env.MYSQL_TEST_DATABASE === proc
 process.env.MYSQL_DATABASE = process.env.MYSQL_TEST_DATABASE;
 process.env.JWT_SECRET = randomUUID();
 process.env.JWT_EXPIRES_IN = '1h';
+const nodemailer = createRequire(import.meta.url)('nodemailer');
 const { default: app } = await import('../src/index.js');
 const { pool } = await import('../src/config/db.js');
 
@@ -157,7 +159,7 @@ describe('MySQL authentication and private notes', () => {
     expect(note.updatedAt).to.equal(note.createdAt);
     expect((await (await notes(cookie)).json()).notes).to.deep.equal([note]);
     const path = '/' + note.id;
-    const updated = await notes(cookie, 'PUT', path, { title: 'Edit', content: 'New' });
+    const updated = await notes(cookie, 'PUT', path, { title: 'Edit', content: 'New', updatedAt: note.updatedAt });
     expect(updated.status).to.equal(200);
     const { note: edited } = await updated.json();
     expect(edited.createdAt).to.equal(note.createdAt);
@@ -190,4 +192,102 @@ describe('MySQL authentication and private notes', () => {
     expect((await notes(cookie, 'GET', '/0')).status).to.equal(400);
     expect((await notes(cookie, 'GET', '/18446744073709551616')).status).to.equal(400);
   });
+
+  it('allows a single writer per revision and rejects empty rich text', async () => {
+    const { cookie } = await register();
+    const empty = '<!--noteflow:rich-v1--><p><strong>&nbsp;</strong><br></p>';
+    expect((await notes(cookie, 'POST', '', { content: empty })).status).to.equal(400);
+    const { note } = await (await notes(cookie, 'POST', '', { title: 'Original' })).json();
+    const path = '/' + note.id;
+    expect((await notes(cookie, 'PUT', path, { title: 'Missing' })).status).to.equal(409);
+    const responses = await Promise.all(['A', 'B'].map(title =>
+      notes(cookie, 'PUT', path, { title, updatedAt: note.updatedAt })));
+    expect(responses.map(r => r.status).sort()).to.deep.equal([200, 409]);
+    const winner = await responses.find(r => r.ok).json();
+    expect(winner.note.updatedAt).not.to.equal(note.updatedAt);
+    expect(await (await notes(cookie, 'GET', path)).json()).to.deep.equal(winner);
+  });
+
+  it('reports unavailable MySQL during shutdown and recovers', async () => {
+    const health = () => fetch(new URL('/api/health', base));
+    const query = pool.query;
+    const execute = pool.execute;
+    try {
+      pool.query = pool.execute = async () => { throw Object.assign(new Error(), { code: 'ER_SERVER_SHUTDOWN' }); };
+      expect((await health()).status).to.equal(503);
+      expect((await post('/login', credentials)).status).to.equal(503);
+    } finally {
+      pool.query = query;
+      pool.execute = execute;
+    }
+    expect((await health()).status).to.equal(200);
+  });
+
+  it('expires and consumes reset links, revoking existing sessions', async function () {
+    this.timeout(30000);
+    const { cookie } = await register();
+    const original = nodemailer.createTransport;
+    let token;
+    try {
+      process.env.SMTP_URL = 'smtp://localhost';
+      process.env.MAIL_FROM = 'sender@example.test';
+      nodemailer.createTransport = () => ({
+        sendMail: async message => { token = message.text.split('#reset=')[1]; },
+      });
+      const request = () => post('/forgot', { email });
+      const change = () => post('/reset', { token, password: 'replacement' });
+      const unknown = await post('/forgot', { email: secondEmail });
+      expect(await (await request()).json()).to.deep.equal(await unknown.json());
+      await pool.query('UPDATE password_resets SET expires_at = UTC_TIMESTAMP() WHERE user_id IN (SELECT id FROM users WHERE email = ?)', [email]);
+      expect((await change()).status).to.equal(400);
+      await request();
+      expect((await change()).status).to.equal(204);
+      expect((await change()).status).to.equal(400);
+      expect((await me({ Cookie: cookie })).status).to.equal(401);
+      expect((await post('/login', credentials)).status).to.equal(401);
+      expect((await post('/login', { email, password: 'replacement' })).status).to.equal(200);
+    } finally {
+      nodemailer.createTransport = original;
+    }
+  });
+
+  for (const provider of ['google', 'github']) {
+    it('checks consent, state and verified identity for ' + provider, async () => {
+      const key = provider.toUpperCase();
+      process.env[key + '_CLIENT_ID'] = 'test-id';
+      process.env[key + '_CLIENT_SECRET'] = 'test-secret';
+      const path = '/oauth/' + provider;
+      const original = globalThis.fetch;
+      let verified = false;
+      globalThis.fetch = async (url, options) => {
+        if (String(url).startsWith(base)) return original(url, options);
+        if (url.endsWith('token')) return Response.json({ access_token: 'fake' });
+        if (url.endsWith('emails')) return Response.json([{ verified, primary: true, email }]);
+        return Response.json({ sub: 'subject', id: 12, email, email_verified: verified });
+      };
+      async function complete(mode, badState = false) {
+        const start = await post(path, { mode, agreedToTerms: true });
+        const Cookie = start.headers.get('set-cookie').split(';')[0];
+        const params = new URL((await start.json()).url).searchParams;
+        expect(params.get('code_challenge_method')).to.equal('S256');
+        const state = badState ? 'wrong' : params.get('state');
+        return original(base + path + '/callback?code=test&state=' + state, { headers: { Cookie }, redirect: 'manual' });
+      }
+      try {
+        expect((await post(path, { mode: 'signup' })).status).to.equal(400);
+        expect((await complete('signup', true)).headers.get('location')).to.include('failed');
+        expect((await complete('signup')).headers.get('location')).to.include('failed');
+        verified = true;
+        expect((await complete('login')).headers.get('location')).to.include('failed');
+        for (const mode of ['signup', 'login']) {
+          const response = await complete(mode);
+          expect(response.headers.get('location')).to.include('/dashboard');
+          const Cookie = response.headers.getSetCookie().find(value => value.startsWith('token=')).split(';')[0];
+          expect((await me({ Cookie })).status).to.equal(200);
+        }
+      } finally {
+        globalThis.fetch = original;
+      }
+    });
+  }
 });

@@ -20,7 +20,8 @@ function publicError(error) {
     case 'encoding.unsupported':
       return new ApiError(415, 'Unsupported request encoding.');
   }
-  if (['ECONNREFUSED', 'ETIMEDOUT', 'PROTOCOL_CONNECTION_LOST'].includes(error.code)) {
+  if (['ECONNREFUSED', 'ETIMEDOUT', 'ECONNRESET', 'EPIPE', 'ER_SERVER_SHUTDOWN',
+    'ER_SERVER_ISNT_AVAILABLE', 'PROTOCOL_CONNECTION_LOST', 'PROTOCOL_SEQUENCE_TIMEOUT'].includes(error.code)) {
     return new ApiError(503, 'Service temporarily unavailable. Please try again shortly.');
   }
   return new ApiError(500, 'Request failed. Please try again.');

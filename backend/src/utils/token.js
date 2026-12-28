@@ -54,4 +54,4 @@ async function clearSession(req, res) {
   return session?.id;
 }
 
-module.exports = { readSession, createSession, sendTokenResponse, clearSession };
+module.exports = { cookieOptions, readSession, createSession, sendTokenResponse, clearSession };

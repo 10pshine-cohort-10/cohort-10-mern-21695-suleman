@@ -20,7 +20,13 @@ app.use(cookieParser());
 app.use('/api/auth', authRoutes);
 app.use('/api/notes', noteRoutes);
 
-app.get('/api/health', (_req, res) => {
+app.get('/api/health', async (_req, res) => {
+  res.set('Cache-Control', 'no-store');
+  try {
+    await pool.query({ sql: 'SELECT 1', timeout: 3000 });
+  } catch {
+    throw new ApiError(503, 'Database unavailable.');
+  }
   res.json({ status: 'ok', timestamp: new Date().toISOString() });
 });
 

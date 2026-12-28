@@ -18,9 +18,19 @@ describe('Notes unit tests', () => {
 
     it('accepts the maximum title and content lengths on update', async () => {
       const update = mock.method(Note, 'update', async () => ({}));
-      const body = { title: 'a'.repeat(255), content: 'b'.repeat(50000) };
+      const body = { title: 'a'.repeat(255), content: 'b'.repeat(50000), updatedAt: new Date().toISOString() };
       await service.save('owner', body, '5');
       expect(update.mock.calls[0].arguments).to.deep.equal(['owner', '5', body]);
+    });
+
+    it('ignores hidden markup in rich notes and preserves literal tags in plain notes', async () => {
+      const create = mock.method(Note, 'create', async () => ({}));
+      const prefix = '<!--noteflow:rich-v1-->';
+      const html = '<style>body{}</style><p><br></p>';
+      expect(() => service.save('owner', { content: prefix + html })).to.throw(service.InvalidNote);
+      await service.save('owner', { content: html });
+      await service.save('owner', { content: prefix + '<p>Visible</p>' });
+      expect(create.mock.callCount()).to.equal(2);
     });
 
     it('rejects blank, oversized and malformed notes before writing', () => {

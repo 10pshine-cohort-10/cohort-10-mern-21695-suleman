@@ -26,3 +26,18 @@ CREATE TABLE IF NOT EXISTS notes (
   INDEX (user_id, updated_at),
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS oauth_identities (
+  provider VARCHAR(16) CHARACTER SET ascii NOT NULL,
+  subject VARCHAR(255) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  user_id VARCHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  PRIMARY KEY (provider, subject),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE IF NOT EXISTS password_resets (
+  user_id VARCHAR(36) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
+  token_hash BINARY(32) UNIQUE NOT NULL,
+  expires_at DATETIME NOT NULL,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;

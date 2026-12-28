@@ -1,3 +1,4 @@
+import { Recovery } from './components/AuthOptions';
 import { useEffect, useState } from 'react';
 import { Navbar } from './components/Navbar';
 import { Hero } from './components/Hero';
@@ -41,6 +42,7 @@ export function App() {
   }
 
   useEffect(() => {
+    if (path === '/reset') return;
     let controller: AbortController;
     async function checkSession() {
       controller?.abort();
@@ -54,8 +56,8 @@ export function App() {
         if (path !== '/dashboard') navigate('/dashboard');
       } catch (error) {
         if (signal.aborted) return;
-        setUser(null);
         const signedOut = error instanceof AuthError && error.status === 401;
+        if (signedOut) setUser(null);
         setSessionError(!signedOut);
         if (signedOut && path === '/dashboard') navigate('/login', true);
       }
@@ -91,6 +93,7 @@ export function App() {
       </main>
     );
   }
+  if (path === '/forgot' || path === '/reset') return <Recovery reset={path === '/reset'} />;
   if (path === '/login') return <LoginPage onNavigate={navigate} />;
   if (path === '/signup') return <SignupPage onNavigate={navigate} />;
 

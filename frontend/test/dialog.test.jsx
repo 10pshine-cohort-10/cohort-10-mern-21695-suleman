@@ -1,3 +1,4 @@
+import { AuthError } from '../src/lib/authApi';
 import { jest } from '@jest/globals';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { notesApi } from '../src/lib/notesApi';
@@ -44,4 +45,19 @@ test('editing the title preserves existing content', async () => {
   fireEvent.click(screen.getByText('Save'));
   await waitFor(() => expect(onSaved).toHaveBeenCalledWith(saved));
   expect(notesApi.save).toHaveBeenCalledWith({ title: saved.title, content: note.content }, note.id);
+});
+
+test('a conflict keeps the draft and offers a separate copy', async () => {
+  const current = { ...note, updatedAt: '2026-01-01T00:00:00.000Z' };
+  const copy = { ...note, id: '5', title: 'Draft' };
+  jest.spyOn(notesApi, 'save').mockRejectedValueOnce(new AuthError('Changed elsewhere', 409))
+    .mockResolvedValueOnce({ note: copy });
+  const { onSaved } = openDialog({ kind: 'edit', note: current });
+  fireEvent.change(screen.getByLabelText('Title'), { target: { value: copy.title } });
+  fireEvent.click(screen.getByText('Save'));
+  fireEvent.click(await screen.findByText('Save as copy'));
+  await waitFor(() => expect(onSaved).toHaveBeenCalledWith(copy, true));
+  expect(notesApi.save).toHaveBeenNthCalledWith(1,
+    { title: copy.title, content: note.content, updatedAt: current.updatedAt }, note.id);
+  expect(notesApi.save).toHaveBeenNthCalledWith(2, { title: copy.title, content: note.content });
 });

@@ -170,8 +170,12 @@ export function DashboardPage({ user, onLogout }: DashboardPageProps) {
         )}
       </main>
       {action && (
-        <NoteDialog action={action} onClose={() => setAction(null)} onExpired={onLogout}
-          onSaved={saved => {
+        <NoteDialog action={action} onClose={refresh => {
+          setAction(null);
+          if (refresh) setStatus('loading');
+        }} onExpired={onLogout}
+          onSaved={(saved, refresh) => {
+            if (refresh) setStatus('loading');
             resetFilters();
             setNotes(current => [saved, ...current.filter(note => note.id !== saved.id)]);
             setAction(null);

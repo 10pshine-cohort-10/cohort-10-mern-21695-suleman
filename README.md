@@ -45,3 +45,12 @@ npm run sonar --prefix backend
 ```
 
 Review the dashboard URL printed by the scanner. Coverage reports and scanner working files are ignored by Git.
+
+### Authentication and editing updates
+
+Run `npm run db:init` in backend on existing installs too. It adds the identity and password reset tables. Use Node 24. Set CLIENT_ORIGIN and API_ORIGIN to the browser and API origins without trailing slashes. Use HTTPS and same-site origins in production.
+
+- For Google or GitHub, set the corresponding client ID and secret in backend/.env. Register the callback under API_ORIGIN at /api/auth/oauth/google/callback or /api/auth/oauth/github/callback. Sign up first with a verified provider email and accept the terms. Existing email accounts are never linked automatically.
+- Set SMTP_URL and MAIL_FROM for password recovery. Reset links expire after 15 minutes and successful resets end all existing sessions. Keep credentials on the server. Unconfigured options stay hidden.
+- PUT /api/notes/:id requires the exact updatedAt from the last read. A missing or stale revision returns 409. The editor offers to save the draft as a separate note.
+- GET /api/health probes MySQL and returns 503 when unavailable.
