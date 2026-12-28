@@ -21,7 +21,7 @@ describe('MySQL authentication and private notes', () => {
   let base;
 
   before(async () => {
-    server = await start(0, '127.0.0.1');
+    server = await start({ port: 0, host: '127.0.0.1' });
     base = 'http://127.0.0.1:' + server.address().port + '/api/auth';
   });
 

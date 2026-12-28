@@ -3,7 +3,7 @@ import app from './index.js';
 import logger from './config/logger.js';
 import { pool } from './config/db.js';
 
-export async function start(port = process.env.PORT || 5000, host) {
+export async function start({ port = process.env.PORT || 5000, host } = {}) {
   if (!process.env.JWT_SECRET) throw new Error('Missing JWT_SECRET');
   await pool.query('SELECT 1 FROM users JOIN sessions ON sessions.user_id = users.id LIMIT 0');
   logger.info({ event: 'database.connected' }, 'MySQL ready');
