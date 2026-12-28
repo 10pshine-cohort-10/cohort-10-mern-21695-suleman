@@ -1,7 +1,6 @@
 import { createRequire } from 'node:module';
 import { expect } from 'chai';
 import { randomUUID } from 'node:crypto';
-import { once } from 'node:events';
 import 'dotenv/config';
 
 if (!process.env.MYSQL_TEST_DATABASE || process.env.MYSQL_TEST_DATABASE === process.env.MYSQL_DATABASE) {
@@ -11,7 +10,7 @@ process.env.MYSQL_DATABASE = process.env.MYSQL_TEST_DATABASE;
 process.env.JWT_SECRET = randomUUID();
 process.env.JWT_EXPIRES_IN = '1h';
 const nodemailer = createRequire(import.meta.url)('nodemailer');
-const { default: app } = await import('../src/index.js');
+const { start } = await import('../src/server.mjs');
 const { pool } = await import('../src/config/db.js');
 
 describe('MySQL authentication and private notes', () => {
@@ -22,8 +21,7 @@ describe('MySQL authentication and private notes', () => {
   let base;
 
   before(async () => {
-    server = app.listen(0, '127.0.0.1');
-    await once(server, 'listening');
+    server = await start(0, '127.0.0.1');
     base = 'http://127.0.0.1:' + server.address().port + '/api/auth';
   });
 
@@ -235,16 +233,26 @@ describe('MySQL authentication and private notes', () => {
       process.env.CLIENT_ORIGIN = 'http://example.test';
       expect((await post('/forgot', { email })).status).to.equal(503);
       process.env.CLIENT_ORIGIN = 'https://example.test';
-      nodemailer.createTransport = () => ({
-        sendMail: async message => { token = message.text.split('#reset=')[1]; },
-      });
+      process.env.SMTP_URL = 'smtp://mail.example.test:587?ignoreTLS=true';
+      let transport;
+      nodemailer.createTransport = options => {
+        transport = options;
+        return {
+          sendMail: async message => { token = message.text.split('#reset=')[1]; },
+        };
+      };
       const request = () => post('/forgot', { email });
       const change = () => post('/reset', { token, password: 'replacement' });
       const unknown = await post('/forgot', { email: secondEmail });
       expect(await (await request()).json()).to.deep.equal(await unknown.json());
+      expect(transport).to.deep.equal({ host: 'mail.example.test', port: 587, secure: false, requireTLS: true });
+      const mailPassword = randomUUID() + '@';
+      process.env.SMTP_URL = 'smtps://user:' + encodeURIComponent(mailPassword) + '@mail.example.test';
       await pool.query('UPDATE password_resets SET expires_at = UTC_TIMESTAMP() WHERE user_id IN (SELECT id FROM users WHERE email = ?)', [email]);
       expect((await change()).status).to.equal(400);
       await request();
+      expect(transport).to.include({ secure: true, port: 465 });
+      expect(transport.auth).to.deep.equal({ user: 'user', pass: mailPassword });
       expect((await change()).status).to.equal(204);
       expect((await change()).status).to.equal(400);
       expect((await me({ Cookie: cookie })).status).to.equal(401);

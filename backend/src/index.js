@@ -1,5 +1,4 @@
 require('dotenv').config({ quiet: true });
-const logger = require('./config/logger');
 const requestLog = require('./middleware/requestLog');
 const { ApiError, handleError } = require('./middleware/errors');
 const express = require('express');
@@ -32,29 +31,5 @@ app.get('/api/health', async (_req, res) => {
 
 app.use((_req, _res, next) => next(new ApiError(404, 'Route not found.')));
 app.use(handleError);
-
-async function start() {
-  if (!process.env.JWT_SECRET) throw new Error('Missing JWT_SECRET');
-  await pool.query('SELECT 1 FROM users JOIN sessions ON sessions.user_id = users.id LIMIT 0');
-  logger.info({ event: 'database.connected' }, 'MySQL ready');
-  const port = process.env.PORT || 5000;
-  await new Promise((resolve, reject) => {
-    app.listen(port, error => error ? reject(error) : resolve());
-  });
-  logger.info({ event: 'server.started', port }, 'API listening');
-}
-
-async function run() {
-  try {
-    await start();
-  } catch (error) {
-    logger.fatal({ event: 'server.failed', code: error.code || 'STARTUP_ERROR' },
-      process.env.JWT_SECRET ? 'Unable to start NotesFlow' : 'Set JWT_SECRET in backend/.env.');
-    await pool.end();
-    process.exitCode = 1;
-  }
-}
-
-if (require.main === module) void run();
 
 module.exports = app;

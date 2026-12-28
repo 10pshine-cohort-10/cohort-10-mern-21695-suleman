@@ -6,18 +6,39 @@ const { ApiError } = require('../middleware/errors');
 const User = require('../models/User');
 const { validEmail } = require('./authController');
 
+function localDevelopment(url) {
+  return process.env.NODE_ENV !== 'production' &&
+    ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+}
+
+function smtpOptions() {
+  const value = process.env.SMTP_URL;
+  if (!value || !URL.canParse(value)) return null;
+  const url = new URL(value);
+  if (!url.hostname || !['smtp:', 'smtps:'].includes(url.protocol)) return null;
+  const secure = url.protocol === 'smtps:';
+  const options = {
+    host: url.hostname,
+    port: Number(url.port) || (secure ? 465 : 587),
+    secure,
+    requireTLS: !secure && !localDevelopment(url),
+  };
+  if (url.username) {
+    options.auth = { user: decodeURIComponent(url.username), pass: decodeURIComponent(url.password) };
+  }
+  return options;
+}
+
 function recoveryOrigin() {
   const origin = process.env.CLIENT_ORIGIN;
   if (!origin || !URL.canParse(origin)) return null;
   const url = new URL(origin);
   if (url.origin !== origin) return null;
-  const local = process.env.NODE_ENV !== 'production' &&
-    ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
-  if (url.protocol === 'https:' || (local && url.protocol === 'http:')) return origin;
+  if (url.protocol === 'https:' || (localDevelopment(url) && url.protocol === 'http:')) return origin;
   return null;
 }
 
-const enabled = () => Boolean(process.env.SMTP_URL && process.env.MAIL_FROM && recoveryOrigin());
+const enabled = () => Boolean(smtpOptions() && process.env.MAIL_FROM && recoveryOrigin());
 const digest = token => createHash('sha256').update(token).digest();
 
 async function requestReset(req, res) {
@@ -37,7 +58,7 @@ async function requestReset(req, res) {
     );
     const origin = recoveryOrigin();
     try {
-      await nodemailer.createTransport(process.env.SMTP_URL).sendMail({
+      await nodemailer.createTransport(smtpOptions()).sendMail({
         from: process.env.MAIL_FROM, to: { address: user.email, name: '' },
         subject: 'Reset your NotesFlow password',
         text: 'Open this link within 15 minutes to change your password: ' + origin + '/reset#reset=' + token,
